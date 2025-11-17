@@ -1,0 +1,8 @@
+[org 0x8000]
+
+var a = "hello "
+var c = 9
+var k = 3
+var l = c - k
+var b = "world"
+var i = a + b
