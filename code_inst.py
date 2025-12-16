@@ -1,18 +1,23 @@
 import json
 from lexor import *
-from Tokens import *
+from Tokens import * 
 import re
 
 data_sec = 1
 text_sec = 2
-bss_sec = 4
+bss_sec = 13
+start_fun = 3
 
 def rcode_inst(self):
+    global start_fun
     arr = self.make_Token()
     print(arr)
     j = 0
     buffer = 1
-    res = ["section .data", "section .text", "start:", "\tjmp $ ", "section .bss", "align 16", "buffer: resb 256"]
+    res = ["section .data", "section .text", "start:", "\tjmp $ ","print:",
+           "\tlodsb","\tcmp al, 0","\tje .done","\tmov ah, 0x0E","\tint 0x10",
+           "\tjmp print","\t.done:","\t\tret", "section .bss", "align 16",
+           "buffer: resb 256"]
     if len(arr) <= 4:
         return res
     if (arr[0].type == TT_LTB and
@@ -27,7 +32,7 @@ def rcode_inst(self):
             if i > 6 and j < len(arr) -1:
                 com = arr[j]
                 if len(arr) > j + 2:
-                    if (com.value == "var" and
+                    if (arr[j].value == "var" and
                         arr[j+1].type == CHAR and
                         arr[j+2].type == EQUAL):
                         buffer = data_sec + 1
@@ -38,7 +43,16 @@ def rcode_inst(self):
                         else:
                             var_line = f'{arr[j+1].value} {comIN[0]} {comIN[1]}'
                         res.insert(buffer, var_line)
-                        print(res)
+                        j += comIN[2]
+                        print("g: ", comIN[2])
+                    elif arr[j].value == "print":
+                        if arr[j+1].type == TT_RB and arr[j+3].type == TT_LB:
+                            buffer = start_fun + 1
+                            res.insert(buffer, f'\tmov si, {arr[j+2].value}')
+                            res.insert(buffer + 1, f'\tcall print')
+                            add_text()
+                            add_text()
+                            j += 2
                     
                 j += 1
     else:
@@ -47,19 +61,21 @@ def rcode_inst(self):
 
 
 def compile_var_input(j, arr, self):
-    resu = ['', '']
+    resu = ['', '', 0]
     com_type = arr[j+3].type
     com_value = arr[j+3].value
     if com_type == STR_I:
         resu[0] = "dw"
         resu[1] += com_value
+        resu[2] = 4
     elif com_type == TT_INT or com_type == TT_FLOAT:
-        if len(arr) >= j+5:
+        if len(arr) >= j+4:
             if arr[j+4].type not in [TT_DIV, TT_MUL, TT_MINES, TT_PLUSE]:
                 resu[0] = "db"
                 resu[1] = com_value
+                resu[2] = 4
             else:
-                if len(arr) > j+5:
+                if len(arr) >= j+5:
                     if arr[j+5].type in [TT_INT, TT_FLOAT]:
                         rus = retype_fint(arr, j, 3)
                         rus2 = retype_fint(arr, j, 5)
@@ -75,9 +91,19 @@ def compile_var_input(j, arr, self):
                             v = rus + rus2
                         resu[0] = "db"
                         resu[1] = v
+                        resu[2] = 6
+                    else:
+                        resu[0] = "db"
+                        resu[1] = com_value
+                        resu[2] = 4 
+                else:
+                    resu[0] = "db"
+                    resu[1] = com_value
+                    resu[2] = 4 
         else:
             resu[0] = "db"
             resu[1] = com_value
+            resu[2] = 4
     elif com_type == CHAR:
         if len(arr) > j+5 and arr[j+5].type == CHAR:
             if arr[j+4].type in [TT_DIV, TT_MUL, TT_MINES, TT_PLUSE]:
@@ -98,6 +124,7 @@ def compile_var_input(j, arr, self):
                             v = r1 + r2
                         resu[0] = 'db'
                         resu[1] = v
+                        resu[2] = 6
                     else:
                         signal = arr[j+4].type
                         if signal == TT_PLUSE:
@@ -106,6 +133,7 @@ def compile_var_input(j, arr, self):
                             v = r1 + r2
                         resu[0] = 'dw'
                         resu[1] = v
+                        resu[2] = 6
         else:
             r1 = compile_vrab(arr, j, 3, self)
             r1 = find_type(r1)
@@ -115,6 +143,7 @@ def compile_var_input(j, arr, self):
             else:
                 resu[0] = 'dw'
             resu[1] = r1
+            resu[2] = 4
     self.vars[str(arr[j+1].value)] = re.sub(r'\\.', '', str(find_type(resu[1]))).strip('"')
     self.save_vars()
     add_data()
@@ -123,7 +152,7 @@ def compile_var_input(j, arr, self):
 def compile_vrab(arr, j, f, self):
     dirc = self.vars
     token = arr[j+f]
-    if token.type == CHAR or token.type == TT_ID:
+    if token.type == CHAR:
         var_name = token.value
         return dirc.get(var_name)
     return None
@@ -150,16 +179,17 @@ def retype_fint(arr, j, f):
 
 
 def add_data():
-    global bss_sec, data_sec, text_sec
+    global bss_sec, data_sec, text_sec, start_fun
     bss_sec += 1
     text_sec += 1
+    start_fun += 1
     return
 def add_text():
     global bss_sec, data_sec, text_sec
     bss_sec += 1
     return
 
-def add_text():
+def add_bss():
     global bss_sec, data_sec, text_sec
     return
     

@@ -2,7 +2,7 @@ from lexor import *
 
 def run():
     ret = []
-    with open("app.lang", 'r', encoding='utf-8') as f:
+    with open("./app.nasmpy", 'r', encoding='utf-8') as f:
         content = f.read()
     lexer = Lexer(content.lower())
     ret = lexer.code_inst()
